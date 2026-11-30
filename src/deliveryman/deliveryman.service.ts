@@ -74,7 +74,7 @@ export class DeliverymanService {
             await this.redisService.del('users:admin:all');
             await this.redisService.del('users:all_merged');
         } catch {}
-        return saved;
+        return this.sanitizeDeliveryman(saved) as DeliverymanEntity;
     }
 
     async findByEmail(email: string): Promise<DeliverymanEntity | null> {
@@ -152,7 +152,7 @@ export class DeliverymanService {
             await this.redisService.del(`deliveryman:id:${id}`);
             if (saved.email) await this.redisService.del(`deliveryman:email:${saved.email}`);
         } catch {}
-        return saved;
+        return this.sanitizeDeliveryman(saved) as DeliverymanEntity;
     }
 
     async getNearbyOrders(deliverymanAddress?: string, radiusKm: number = 50): Promise<NearbyOrderResult[]> {
