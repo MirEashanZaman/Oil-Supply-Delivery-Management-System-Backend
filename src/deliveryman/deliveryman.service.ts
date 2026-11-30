@@ -58,14 +58,21 @@ export class DeliverymanService {
         if (existing) {
             throw new ConflictException('Deliveryman with this email already exists');
         }
+        const isHashed = data.password && /^\$2[aby]\$\d{2}\$/.test(data.password);
+        const hashedPassword = data.password
+            ? (isHashed ? data.password : await bcrypt.hash(data.password, 10))
+            : undefined;
         const deliveryman = this.deliverymanRepo.create({
             ...data,
+            password: hashedPassword,
             title: 'Deliveryman',
             status: 'pending_approval',
         });
         const saved = await this.deliverymanRepo.save(deliveryman);
         try {
             await this.redisService.del('deliverymen:all');
+            await this.redisService.del('users:admin:all');
+            await this.redisService.del('users:all_merged');
         } catch {}
         return saved;
     }
@@ -96,7 +103,7 @@ export class DeliverymanService {
         const cacheKey = `deliveryman:id:${id}`;
         try {
             const cached = await this.redisService.get(cacheKey);
-            if (cached) return JSON.parse(cached);
+            if (cached) return typeof cached === 'string' ? JSON.parse(cached) : cached;
         } catch {}
 
         const deliveryman = await this.deliverymanRepo.findOneBy({ id });
@@ -113,7 +120,7 @@ export class DeliverymanService {
         const cacheKey = 'deliverymen:all';
         try {
             const cached = await this.redisService.get(cacheKey);
-            if (cached) return JSON.parse(cached);
+            if (cached) return typeof cached === 'string' ? JSON.parse(cached) : cached;
         } catch {}
 
         const deliverymen = await this.deliverymanRepo.find();
