@@ -183,7 +183,7 @@ export class CustomerService {
         const cacheKey = `customer:orders:${customerId}`;
         try {
             const cached = await this.redisService.get(cacheKey);
-            if (cached) return JSON.parse(cached);
+            if (cached) return typeof cached === 'string' ? JSON.parse(cached) : cached;
         } catch {}
 
         const orders = await this.orderRepository.find({
