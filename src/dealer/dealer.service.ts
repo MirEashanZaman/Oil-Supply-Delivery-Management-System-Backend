@@ -57,7 +57,7 @@ export class DealerService {
     try {
       await this.redisService.del('dealers:all');
     } catch {}
-    return saved;
+    return this.sanitizeDealer(saved) as Dealer;
   }
 
   async updatePhone(id: number, dealerData: DealerDTO): Promise<Dealer | null> {
@@ -69,13 +69,14 @@ export class DealerService {
       await this.redisService.del('dealers:all');
       if (updated?.email) await this.redisService.del(`dealer:email:${updated.email}`);
     } catch {}
-    return updated;
+    return this.sanitizeDealer(updated) as Dealer | null;
   }
 
   async getDealersWithNoName(): Promise<Dealer[]> {
-    return this.dealerRepository.find({
+    const dealers = await this.dealerRepository.find({
       where: { userName: IsNull() },
     });
+    return dealers.map((d) => this.sanitizeDealer(d)) as Dealer[];
   }
 
   async deleteDealer(id: number): Promise<void> {
@@ -201,7 +202,7 @@ export class DealerService {
       await this.redisService.del('dealers:all');
       if (updated?.email) await this.redisService.del(`dealer:email:${updated.email}`);
     } catch {}
-    return updated;
+    return this.sanitizeDealer(updated) as Dealer | null;
   }
 
   async assignProducts(dealerId: number, productIds: number[]): Promise<Dealer> {
