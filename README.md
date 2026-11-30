@@ -1,98 +1,112 @@
 # Oil Supply & Delivery Management System (Backend ERP)
 
-An enterprise-grade, distributed backend system engineered with NestJS, PostgreSQL, TypeORM, and advanced software architecture patterns for petroleum refining, bulk fuel logistics, terminal distribution, and retail dealer management.
+> Enterprise NestJS backend powering petroleum refinery distribution, wholesale dealer procurement, road tanker GPS dispatch, SAGA distributed transactions, and tamper-evident compliance auditing.
+
+[![NestJS](https://img.shields.io/badge/NestJS-11.x-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Redis](https://img.shields.io/badge/Redis-Cache_%26_Rate_Limit-DC382D?logo=redis&logoColor=white)](https://redis.io/)
+[![RabbitMQ](https://img.shields.io/badge/RabbitMQ-Event_Bus-FF6600?logo=rabbitmq&logoColor=white)](https://www.rabbitmq.com/)
+[![Tests](https://img.shields.io/badge/Tests-32%2F32_Passing-16A34A)](#test-suite--verification)
 
 ---
 
-## Architectural & Design Patterns Suite
+## System Architecture
 
-The backend implements a comprehensive suite of enterprise design patterns located under `src/patterns/`, validated with a dedicated automated test suite:
-
-### 1. SAGA Pattern Orchestrator (`src/patterns/saga/`)
-- Orchestrates multi-step distributed order fulfillment transactions (Inventory Reservation, Escrow Authorization, Depot Allocation, Route Scheduling).
-- Implements 2-Phase Commit compensation protocols to guarantee automatic rollback and state consistency upon downstream failures.
-
-### 2. Strategy Pattern (`src/patterns/strategy/`)
-- Provides pluggable payment gateway resolution supporting:
-  - Commercial Petroleum Credit Card Strategy
-  - Mobile Wallet Escrow Strategy (bKash / Nagad)
-  - ISO-20022 Swift Bank Wire Transfer Strategy
-
-### 3. Builder Pattern (`src/patterns/builder/`)
-- Constructs complex, validated petroleum order aggregates enforcing constraints on volume, HazMat certifications, and destination depot routing.
-
-### 4. Adapter Pattern (`src/patterns/adapter/`)
-- Interfaces modern REST/JSON microservices with legacy SWIFT MT103 / ISO-20022 interbank petroleum clearing messages.
-
-### 5. Factory Method Pattern (`src/patterns/factory/`)
-- Instantiates system actors (Customers, Wholesale Dealers, Refinery Suppliers, Tanker Deliverymen, and Platform Admins) with role-specific permissions and default capabilities.
-
-### 6. Singleton Pattern (`src/patterns/singleton/`)
-- Manages global system environment, Platts pricing benchmark constants, and refinery operational thresholds with thread-safe singleton state.
-
-### 7. Cache-Aside Performance Pattern (`src/patterns/caching/`)
-- Implements high-throughput in-memory caching with automatic TTL eviction for high-frequency pricing and product catalog reads.
-
-### 8. Observer Pattern (`src/patterns/observer/`)
-- Dispatches event-driven notifications across supply chain milestones (Order Placed, Tanker Dispatched, e-POD Verified).
-
-### 9. IoT Pub/Sub Telemetry Broker (`src/patterns/iot/`)
-- Ingests real-time road tanker telemetry: cargo temperature (Celsius), tank pressure (Bar), Coriolis flowmeter discharge (LPM), and GPS coordinates.
-
-### 10. Geo-Proximity Haversine Engine (`src/patterns/geo/`)
-- Computes spherical distance matrices between destination depots and supply terminals, sorting nearest available suppliers and dealers.
-
-### 11. Enterprise Load Balancer (`src/patterns/load-balancer/`)
-- High-availability traffic balancing across backend cluster nodes supporting:
-  - Round Robin
-  - Weighted Round Robin
-  - Least Connections
-  - Deterministic IP Hash routing
-  - Dynamic health-check eviction
-
-### 12. Tamper-Evident Cryptographic Audit Trail (`src/patterns/audit/`)
-- Implements SHA-256 block-linked audit records for regulatory compliance (SAGA transactions, e-POD PIN verifications, HazMat road transport approvals).
-- Provides instant cryptographic chain verification to detect unauthorized log mutation.
-
-### 13. Petroleum RAG AI Knowledge Agent (`src/patterns/ai/`)
-- Domain-specific Retrieval-Augmented Generation pipeline retrieving ASTM / API fuel standards and HazMat road transport guidelines.
+```mermaid
+flowchart LR
+    Client["Next.js Web & Mobile App"] -->|"HTTPS / JWT Cookie & Bearer"| Guard["RedisThrottlerGuard + Role AuthGuard"]
+    Guard -->XSS["XssSanitizerMiddleware"]
+    XSS --> Facade["OrderFulfillmentFacade"]
+    Facade --> Saga["SAGA 2PC Orchestrator"]
+    Facade --> Strategy["PaymentStrategyResolver"]
+    Facade --> Observer["OrderSubject Event Bus"]
+    Saga --> DB[("PostgreSQL / TypeORM")]
+    Observer --> MQ[["RabbitMQ Broker"]]
+    Observer --> Mail["SMTP MailerService"]
+    Facade --> Cache[("Redis Cache-Aside")]
+```
 
 ---
 
-## Installation & Setup
+## Key Engineering Highlights
+
+### 1. Enterprise Design Patterns Suite (`src/patterns/`)
+- **SAGA Pattern Orchestrator (`src/patterns/saga/`)**: Coordinates multi-step order fulfillment (Inventory Reservation, Escrow Authorization, Depot Allocation, Deliveryman Dispatch) with automatic compensating rollback on downstream failure.
+- **Facade Pattern (`src/patterns/facade/`)**: Unifies multi-repository order validation, payment strategy execution, stock reservation, and event broadcasting inside `OrderFulfillmentFacade`.
+- **Strategy Pattern (`src/patterns/strategy/`)**: Pluggable settlement engines for Commercial Petroleum Cards, Mobile Wallets (bKash / Nagad), and ISO-20022 SWIFT Wire Transfers.
+- **Builder & Factory Method Patterns (`src/patterns/builder/`, `src/patterns/factory/`)**: Enforces volume, HazMat certification, and role-based actor instantiation across **Customer**, **Dealer**, **Supplier**, **Deliveryman**, and **Admin** domains.
+- **Observer Pattern (`src/patterns/observer/`)**: Broadcasts supply-chain lifecycle events (`CREATED`, `CONFIRMED`, `DELIVERED`, `CANCELLED`) to email, audit log, real-time dispatch, and RabbitMQ observers.
+- **Geo-Proximity Haversine Engine (`src/patterns/geo/`)**: Computes spherical distances (km) and transit ETAs between customer depots, refinery terminals, and nearby road tankers.
+- **IoT Pub/Sub Telemetry Broker (`src/patterns/iot/`)**: Streams live road-tanker cargo temperature (°C), pressure (Bar), Coriolis flowmeter discharge (LPM), and GPS coordinates.
+- **Tamper-Evident Cryptographic Audit Trail (`src/patterns/audit/`)**: Links operational records with SHA-256 hash chains and verifies chain integrity against unauthorized mutation.
+- **Enterprise Load Balancer & RAG Knowledge Agent (`src/patterns/load-balancer/`, `src/patterns/ai/`)**: Supports Round-Robin, Weighted, Least-Connections, and IP-Hash routing alongside ASTM/API petroleum compliance retrieval.
+
+### 2. Defense-in-Depth Security Architecture
+- **Role-Based Access Control (RBAC)**: Strict JWT validation with role enforcement (`AdminAuthGuard` verifies `role === 'admin'` and blocks horizontal/vertical privilege escalation).
+- **Distributed Brute-Force Protection**: `RedisThrottlerGuard` enforces per-IP sliding-window rate limits across all `/auth/signIn`, `/auth/register`, `/auth/forgot-password`, and `/auth/reset-password` endpoints.
+- **CSPRNG Stateless OTP & Timing-Safe Verification**: Password reset codes use `crypto.randomInt(100000, 1000000)` signed with HMAC-SHA256 and verified via byte-length-checked `crypto.timingSafeEqual`.
+- **Path Traversal & Upload Hardening**: `createSecureUploadOptions` enforces MIME/extension whitelists (`jpg`, `jpeg`, `png`, `webp`) and UUID filenames; `sendSafeUploadedImage` strips path traversal sequences (`CWE-22`).
+- **Sensitive Data & XSS Sanitization**: All service responses strip `password` hashes before serialization, and `XssSanitizerMiddleware` strips `<script>`, inline event handlers, and `javascript:` URIs on incoming requests.
+
+---
+
+## Primary API Endpoints
+
+| Domain | Method & Path | Auth / Guard | Description |
+| :--- | :--- | :--- | :--- |
+| **Health** | `GET /health` | Public | Container & load-balancer health check with uptime |
+| **Catalog** | `GET /product/list` | Public (Cached) | List all petroleum products with supplier/dealer stock |
+| **Product** | `POST /product/create` | `AuthGuard` | Publish a new petroleum grade with secure image upload |
+| **Customer Auth** | `POST /customer/auth/signIn` | `RedisThrottlerGuard` | Authenticate customer & issue HTTP-only JWT cookie |
+| **Password OTP** | `POST /customer/auth/forgot-password` | `RedisThrottlerGuard` | Dispatch 6-digit CSPRNG HMAC-signed OTP via email |
+| **Customer Orders** | `POST /customer/:id/orders` | `AuthGuard` | Place retail or bulk order via `OrderFulfillmentFacade` |
+| **Geo Partners** | `GET /customer/partners/nearby` | `AuthGuard` | Locate nearest suppliers & dealers via Haversine engine |
+| **Dealer Orders** | `POST /dealer/orders` | `AuthGuard` | Place wholesale refinery procurement order |
+| **Supplier Orders** | `PUT /supplier/orders/:id/confirm` | `AuthGuard` | Confirm or schedule refinery dispatch order |
+| **Delivery Fleet** | `GET /deliveryman/orders/nearby` | `AuthGuard` | List active nearby consignments sorted by distance |
+| **e-POD Delivery** | `PUT /deliveryman/orders/:id/complete` | `AuthGuard` | Complete offloading with 4-digit PIN & digital signature |
+| **Admin Portal** | `GET /admin/getallusers` | `AdminAuthGuard` | Retrieve sanitized multi-role directory (Redis cached) |
+
+---
+
+## Quick Start
+
+### 1. Local Development
 
 ```bash
 # Install dependencies
-$ npm install
+npm install --legacy-peer-deps
 
-# Start development server
-$ npm run start:dev
+# Start in watch mode (auto-falls back to in-memory SQLite if PostgreSQL is offline)
+npm run start:dev
 
-# Run automated patterns test suite (25/25 passing)
-$ npm test -- src/patterns/patterns.spec.ts
+# Build for production
+npm run build
+```
+
+### 2. Docker Container Deployment
+
+```bash
+# Build and run with non-root user and automated /health check
+docker build -t osdms-backend .
+docker run -p 8000:8000 --env-file .env osdms-backend
 ```
 
 ---
 
-## Test Results
+## Test Suite & Verification
 
+```bash
+# Run all unit, security regression, and E2E order-flow tests
+npm test
 ```
-PASS src/patterns/patterns.spec.ts
-  Enterprise Software Architecture & Design Patterns Suite
-    SAGA Pattern Orchestrator (2 tests)
-    Strategy Pattern (4 tests)
-    Builder Pattern (2 tests)
-    Adapter Pattern (1 test)
-    Singleton Pattern (1 test)
-    Factory Method Pattern (2 tests)
-    Cache-Aside Performance Manager (1 test)
-    Observer Pattern (1 test)
-    IoT Pub/Sub Broker (1 test)
-    Petroleum RAG Agent Pipeline (1 test)
-    Geo-Proximity Supplier & Dealer Detection (3 tests)
-    Enterprise Load Balancer Pattern (4 tests)
-    Enterprise Audit Trail & Cryptographic Chain Pattern (2 tests)
 
-Test Suites: 1 passed, 1 total
-Tests:       25 passed, 25 total
+```text
+PASS src/patterns/e2e-order-flow.spec.ts
+PASS src/patterns/patterns.spec.ts
+PASS src/app.controller.spec.ts
+
+Test Suites: 3 passed, 3 total
+Tests:       32 passed, 32 total
 ```
