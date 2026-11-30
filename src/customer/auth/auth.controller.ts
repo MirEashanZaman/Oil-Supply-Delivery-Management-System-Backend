@@ -6,7 +6,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import * as express from 'express';
 import * as bcrypt from 'bcrypt';
 import { RedisThrottlerGuard, RateLimit } from '../../redis/redis-throttler.guard';
-import { createSecureUploadOptions } from '../../common/upload-security';
+import { createSecureUploadOptions, sendSafeUploadedImage } from '../../common/upload-security';
 
 @Controller('customer/auth')
 export class AuthController {
@@ -87,6 +87,6 @@ export class AuthController {
 
     @Get('getimage/:name')
     getImages(@Param('name') name: string, @Res() res: express.Response) {
-        res.sendFile(name, { root: './uploads' });
+        return sendSafeUploadedImage(name, res);
     }
 }
