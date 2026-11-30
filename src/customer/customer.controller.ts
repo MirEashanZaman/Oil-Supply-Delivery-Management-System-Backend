@@ -5,7 +5,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import type { Response } from 'express';
 import { CustomerEntity } from "./customer.entity";
 import { AuthGuard } from "./auth/auth.guard";
-import { createSecureUploadOptions } from "../common/upload-security";
+import { createSecureUploadOptions, sendSafeUploadedImage } from "../common/upload-security";
 
 @Controller('customer')
 @UseGuards(AuthGuard)
@@ -65,7 +65,7 @@ export class CustomerController {
 
     @Get('/getimage/:name')
     getImages(@Param('name') name: string, @Res() res: Response) {
-        res.sendFile(name, { root: './uploads' })
+        return sendSafeUploadedImage(name, res);
     }
 
     @Get('search')
