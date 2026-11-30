@@ -1,16 +1,19 @@
-import { Body, Controller, Post, UsePipes, UseInterceptors, UploadedFile, ValidationPipe, Res, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Post, UsePipes, UseInterceptors, UploadedFile, ValidationPipe, Res, BadRequestException, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { SupplierDTO, loginDTO } from '../supplier.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import * as express from 'express';
 import * as bcrypt from 'bcrypt';
 import { createSecureUploadOptions } from '../../common/upload-security';
+import { RedisThrottlerGuard, RateLimit } from '../../redis/redis-throttler.guard';
 
 @Controller('supplier/auth')
 export class AuthController {
     constructor(private authService: AuthService) { }
 
     @Post('register')
+    @UseGuards(RedisThrottlerGuard)
+    @RateLimit({ limit: 5, ttlSeconds: 60, keyPrefix: 'brute_force_supplier_register' })
     @UseInterceptors(FileInterceptor('photo', createSecureUploadOptions('photo', 10 * 1024 * 1024)))
     @UsePipes(new ValidationPipe)
     async addUser(@Body() myobj: SupplierDTO, @UploadedFile() file: Express.Multer.File): Promise<any> {
@@ -31,6 +34,8 @@ export class AuthController {
     }
 
     @Post('signIn')
+    @UseGuards(RedisThrottlerGuard)
+    @RateLimit({ limit: 10, ttlSeconds: 60, keyPrefix: 'brute_force_supplier_login' })
     async signIn(
         @Body() logindata: loginDTO,
         @Res({ passthrough: true }) res: express.Response,
