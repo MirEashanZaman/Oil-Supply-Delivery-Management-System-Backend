@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { jwtConstants } from './constants';
 import { Request } from 'express';
@@ -12,16 +12,19 @@ export class AuthGuard implements CanActivate {
         if (!token) {
             throw new UnauthorizedException();
         }
+        let payload: any;
         try {
-            const payload = await this.jwtService.verifyAsync(
+            payload = await this.jwtService.verifyAsync(
                 token,
                 { secret: jwtConstants.secret }
             );
-            request['user'] = payload;
-        } catch (err) {
-            console.log("JWT Verification Error:", err);
+        } catch {
             throw new UnauthorizedException();
         }
+        if ((payload?.role || '').toLowerCase() !== 'admin') {
+            throw new ForbiddenException('Admin privileges required');
+        }
+        request['user'] = payload;
         return true;
     }
     private extractTokenFromCookie(request: Request): string | undefined {
