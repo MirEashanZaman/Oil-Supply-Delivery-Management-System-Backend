@@ -117,13 +117,20 @@ export class ProductService {
             const orderDetailsRepo = manager.getRepository(OrderDetailsEntity);
             const productRepo = manager.getRepository(Product);
 
-            await manager.query('DELETE FROM "order_details_entity" WHERE "productId" = $1', [productId]);
-            await manager.query('DELETE FROM "order_entity" WHERE "productId" = $1', [productId]);
-            await manager.query('DELETE FROM "supplier_products" WHERE "productId" = $1', [productId]);
-            await manager.query('DELETE FROM "dealer_products" WHERE "productId" = $1', [productId]);
-            await categoryRepo.delete({ product: { id: productId } as any });
-            await orderRepo.delete({ product: { id: productId } as any });
-            await orderDetailsRepo.delete({ product: { id: productId } as any });
+            product.categories = [];
+            product.suppliers = [];
+            product.dealers = [];
+            await productRepo.save(product);
+
+            try {
+                await categoryRepo.delete({ product: { id: productId } as any });
+            } catch {}
+            try {
+                await orderDetailsRepo.delete({ product: { id: productId } as any });
+            } catch {}
+            try {
+                await orderRepo.delete({ product: { id: productId } as any });
+            } catch {}
 
             await productRepo.delete(productId);
         });
