@@ -44,7 +44,7 @@ export class AuthService {
             throw new NotFoundException('No registered account found with this email address');
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const otp = crypto.randomInt(100000, 1000000).toString();
         const expiryTimestamp = Date.now() + 5 * 60 * 1000;
 
         const secretKey = `${jwtConstants.secret}:${user.password}`;
@@ -108,10 +108,12 @@ Oil Supply & Delivery Security Team`;
         const expectedPayload = `${user.email}:${otp.trim()}:${expiryTimestamp}`;
         const expectedSignature = crypto.createHmac('sha256', secretKey).update(expectedPayload).digest('hex');
 
-        const isSignatureValid = crypto.timingSafeEqual(
-            Buffer.from(tokenSignature, 'hex'),
-            Buffer.from(expectedSignature, 'hex')
-        );
+        const tokenSigBuf = Buffer.from(tokenSignature, 'hex');
+        const expectedSigBuf = Buffer.from(expectedSignature, 'hex');
+        const isSignatureValid =
+            tokenSigBuf.length === expectedSigBuf.length &&
+            tokenSigBuf.length > 0 &&
+            crypto.timingSafeEqual(tokenSigBuf, expectedSigBuf);
 
         if (!isSignatureValid) {
             throw new BadRequestException('Invalid OTP entered. Please verify the code and try again.');
