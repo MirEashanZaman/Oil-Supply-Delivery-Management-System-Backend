@@ -55,11 +55,37 @@ export class AdminService {
         return safeUser;
     }
 
+    private async invalidateUserCaches(email?: string): Promise<void> {
+        const keys = [
+            'users:admin:all',
+            'users:all_merged',
+            'customers:all',
+            'dealers:all',
+            'suppliers:all',
+            'deliverymen:all',
+        ];
+        if (email) {
+            const clean = email.toLowerCase().trim();
+            keys.push(
+                `user:email:${clean}`,
+                `customer:email:${clean}`,
+                `dealer:email:${clean}`,
+                `supplier:email:${clean}`,
+                `deliveryman:email:${clean}`,
+            );
+        }
+        for (const key of keys) {
+            try {
+                await this.redisService.del(key);
+            } catch {}
+        }
+    }
+
     async getAllUsers(): Promise<any[]> {
         const cacheKey = 'users:admin:all';
         try {
             const cached = await this.redisService.get(cacheKey);
-            if (cached) return JSON.parse(cached);
+            if (cached) return typeof cached === 'string' ? JSON.parse(cached) : cached;
         } catch {}
 
         const admins = (await this.adminRepo.find()).map((u) => this.sanitizeUser(u));
@@ -105,32 +131,13 @@ export class AdminService {
 
 
     async getByJoiningDate(date: string): Promise<any[]> {
-        const admins = await this.adminRepo
-            .createQueryBuilder("admin")
-            .where("CAST(admin.joiningDate AS DATE) = :date", { date })
-            .getMany();
-
-        const customers = await this.customerRepo
-            .createQueryBuilder("customer")
-            .where("CAST(customer.joiningDate AS DATE) = :date", { date })
-            .getMany();
-
-        const dealers = await this.dealerRepo
-            .createQueryBuilder("dealer")
-            .where("CAST(dealer.joiningDate AS DATE) = :date", { date })
-            .getMany();
-
-        const suppliers = await this.supplierRepo
-            .createQueryBuilder("supplier")
-            .where("CAST(supplier.joiningDate AS DATE) = :date", { date })
-            .getMany();
-
-        const deliverymen = await this.deliverymanRepo
-            .createQueryBuilder("deliveryman")
-            .where("CAST(deliveryman.joiningDate AS DATE) = :date", { date })
-            .getMany();
-
-        return [...admins, ...customers, ...dealers, ...suppliers, ...deliverymen];
+        const allUsers = await this.getAllUsers();
+        return allUsers.filter((u: any) => {
+            const rawDate = u.joiningDate || u.createdAt;
+            if (!rawDate) return false;
+            const iso = new Date(rawDate).toISOString().slice(0, 10);
+            return iso === date || String(rawDate).startsWith(date);
+        });
     }
 
     async findByEmail(email: string): Promise<AdminEntity | null> {
@@ -192,7 +199,9 @@ export class AdminService {
             password: hashedPassword,
             title: 'Customer'
         });
-        return this.customerRepo.save(customer);
+        const saved = await this.customerRepo.save(customer);
+        await this.invalidateUserCaches(saved.email);
+        return saved;
     }
 
     async adminUpdateCustomer(id: number, data: Partial<CustomerDTO>): Promise<CustomerEntity | null> {
@@ -209,11 +218,14 @@ export class AdminService {
             delete updateData.userName;
         }
         await this.customerRepo.update(id, updateData);
+        await this.invalidateUserCaches(customer.email);
         return this.customerRepo.findOneBy({ id });
     }
 
     async adminDeleteCustomer(id: number): Promise<void> {
+        const customer = await this.customerRepo.findOneBy({ id });
         await this.customerRepo.delete(id);
+        await this.invalidateUserCaches(customer?.email);
     }
 
     async adminCreateDealer(data: DealerDTO): Promise<Dealer> {
@@ -227,7 +239,9 @@ export class AdminService {
             password: hashedPassword,
             title: 'Dealer'
         });
-        return this.dealerRepo.save(dealer);
+        const saved = await this.dealerRepo.save(dealer);
+        await this.invalidateUserCaches(saved.email);
+        return saved;
     }
 
     async adminUpdateDealer(id: number, data: Partial<DealerDTO>): Promise<Dealer | null> {
@@ -241,11 +255,14 @@ export class AdminService {
         await this.dealerRepo.update(id, {
             ...data
         });
+        await this.invalidateUserCaches(dealer.email);
         return this.dealerRepo.findOneBy({ id });
     }
 
     async adminDeleteDealer(id: number): Promise<void> {
+        const dealer = await this.dealerRepo.findOneBy({ id });
         await this.dealerRepo.delete(id);
+        await this.invalidateUserCaches(dealer?.email);
     }
 
     async adminCreateSupplier(data: SupplierDTO): Promise<SupplierEntity> {
@@ -259,7 +276,9 @@ export class AdminService {
             password: hashedPassword,
             title: 'Supplier'
         });
-        return this.supplierRepo.save(supplier);
+        const saved = await this.supplierRepo.save(supplier);
+        await this.invalidateUserCaches(saved.email);
+        return saved;
     }
 
     async adminUpdateSupplier(id: number, data: Partial<SupplierDTO>): Promise<SupplierEntity | null> {
@@ -271,11 +290,14 @@ export class AdminService {
             data.password = await bcrypt.hash(data.password, 10);
         }
         await this.supplierRepo.update(id, data as any);
+        await this.invalidateUserCaches(supplier.email);
         return this.supplierRepo.findOneBy({ id });
     }
 
     async adminDeleteSupplier(id: number): Promise<void> {
+        const supplier = await this.supplierRepo.findOneBy({ id });
         await this.supplierRepo.delete(id);
+        await this.invalidateUserCaches(supplier?.email);
     }
 
     async adminCreateDeliveryman(data: DeliverymanDTO): Promise<DeliverymanEntity> {
@@ -290,7 +312,9 @@ export class AdminService {
             title: 'Deliveryman',
             status: 'active',
         });
-        return this.deliverymanRepo.save(deliveryman);
+        const saved = await this.deliverymanRepo.save(deliveryman);
+        await this.invalidateUserCaches(saved.email);
+        return saved;
     }
 
     async adminUpdateDeliveryman(id: number, data: Partial<DeliverymanDTO>): Promise<DeliverymanEntity | null> {
@@ -302,6 +326,7 @@ export class AdminService {
             data.password = await bcrypt.hash(data.password, 10);
         }
         await this.deliverymanRepo.update(id, data as any);
+        await this.invalidateUserCaches(deliveryman.email);
         return this.deliverymanRepo.findOneBy({ id });
     }
 
@@ -312,6 +337,7 @@ export class AdminService {
         }
         deliveryman.status = 'active';
         await this.deliverymanRepo.save(deliveryman);
+        await this.invalidateUserCaches(deliveryman.email);
 
         if (deliveryman.email) {
             await this.sendEmail(
@@ -324,7 +350,9 @@ export class AdminService {
     }
 
     async adminDeleteDeliveryman(id: number): Promise<void> {
+        const deliveryman = await this.deliverymanRepo.findOneBy({ id });
         await this.deliverymanRepo.delete(id);
+        await this.invalidateUserCaches(deliveryman?.email);
     }
 
     async adminUpdateOrder(id: number, data: Partial<OrderEntity>): Promise<OrderEntity | null> {
