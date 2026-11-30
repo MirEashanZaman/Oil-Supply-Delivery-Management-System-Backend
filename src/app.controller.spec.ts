@@ -18,4 +18,18 @@ describe('AppController', () => {
       expect(appController.getHello()).toBe('Hello World!');
     });
   });
+
+  describe('getHealth', () => {
+    it('should return health status payload with service name, ISO timestamp, and uptime', () => {
+      const appController = app.get(AppController);
+      const health = appController.getHealth();
+      expect(health).toBeDefined();
+      expect(health.status).toBe('ok');
+      expect(health.service).toBe('oil-supply-delivery-management-system-backend');
+      expect(typeof health.timestamp).toBe('string');
+      expect(Number.isNaN(Date.parse(health.timestamp))).toBe(false);
+      expect(typeof health.uptime).toBe('number');
+      expect(health.uptime).toBeGreaterThanOrEqual(0);
+    });
+  });
 });
