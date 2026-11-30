@@ -1,7 +1,9 @@
 node_modules
 dist
 .git
-.env
+.env*
+.agents
+coverage
 uploads/*
 !uploads/.gitkeep
 npm-debug.log*
