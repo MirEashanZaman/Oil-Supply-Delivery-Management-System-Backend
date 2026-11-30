@@ -28,6 +28,7 @@ export class DeliverymanController {
     }
 
     @Get('orders/nearby')
+    @UseGuards(AuthGuard)
     async getNearbyOrders(
         @Query('address') address?: string,
         @Query('radius') radius?: string,
@@ -37,11 +38,13 @@ export class DeliverymanController {
     }
 
     @Get('orders/my/:id')
+    @UseGuards(AuthGuard)
     getMyDeliveries(@Param('id') id: string) {
         return this.deliverymanService.getMyDeliveries(Number(id));
     }
 
     @Get(':id')
+    @UseGuards(AuthGuard)
     getDeliverymanById(@Param('id') id: string) {
         return this.deliverymanService.getDeliverymanById(Number(id));
     }
