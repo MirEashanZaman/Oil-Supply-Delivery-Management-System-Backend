@@ -113,7 +113,7 @@ export class DealerService {
     const cacheKey = 'dealers:all';
     try {
       const cached = await this.redisService.get(cacheKey);
-      if (cached) return JSON.parse(cached);
+      if (cached) return typeof cached === 'string' ? JSON.parse(cached) : cached;
     } catch {}
 
     const dealers = await this.dealerRepository.find();
