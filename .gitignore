@@ -123,3 +123,7 @@ coverage/
 .agents
 *.tsbuildinfo
 *.sql
+
+.agents/
+.agent/
+agency-agents/
