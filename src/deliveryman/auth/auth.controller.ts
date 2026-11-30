@@ -9,19 +9,23 @@ import {
     UploadedFile,
     ValidationPipe,
     Res,
+    UseGuards,
 } from '@nestjs/common';
 import { DeliverymanAuthService } from './auth.service';
 import { DeliverymanDTO, loginDTO } from '../deliveryman.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import * as bcrypt from 'bcrypt';
-import { createSecureUploadOptions } from '../../common/upload-security';
+import { createSecureUploadOptions, sendSafeUploadedImage } from '../../common/upload-security';
+import { RedisThrottlerGuard, RateLimit } from '../../redis/redis-throttler.guard';
 
 @Controller('deliveryman/auth')
 export class DeliverymanAuthController {
     constructor(private authService: DeliverymanAuthService) { }
 
     @Post('register')
+    @UseGuards(RedisThrottlerGuard)
+    @RateLimit({ limit: 5, ttlSeconds: 60, keyPrefix: 'brute_force_deliveryman_register' })
     @UseInterceptors(FileInterceptor('photo', createSecureUploadOptions('photo', 10 * 1024 * 1024)))
     @UsePipes(new ValidationPipe())
     async addUser(
@@ -41,6 +45,8 @@ export class DeliverymanAuthController {
     }
 
     @Post('signIn')
+    @UseGuards(RedisThrottlerGuard)
+    @RateLimit({ limit: 10, ttlSeconds: 60, keyPrefix: 'brute_force_deliveryman_login' })
     async signIn(
         @Body() logindata: loginDTO,
         @Res({ passthrough: true }) res: Response,
@@ -59,6 +65,6 @@ export class DeliverymanAuthController {
 
     @Get('getimage/:name')
     getImages(@Param('name') name: string, @Res() res: Response) {
-        res.sendFile(name, { root: './uploads' });
+        return sendSafeUploadedImage(name, res);
     }
 }
