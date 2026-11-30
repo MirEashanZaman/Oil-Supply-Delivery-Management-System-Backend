@@ -58,8 +58,9 @@ export class SupplierService {
         return { userName: userName, id: id }
     }
 
-    getSupplierByIDandName(id: number, userName: string): object {
-        return this.SupplierRepository.findOneBy({ id: id, userName: userName });
+    async getSupplierByIDandName(id: number, userName: string): Promise<object | null> {
+        const sup = await this.SupplierRepository.findOneBy({ id: id, userName: userName });
+        return this.sanitizeSupplier(sup);
     }
 
     async createSupplier(supplierData: SupplierDTO): Promise<SupplierEntity> {
@@ -79,7 +80,7 @@ export class SupplierService {
         try {
             await this.redisService.del('suppliers:all');
         } catch {}
-        return saved;
+        return this.sanitizeSupplier(saved) as SupplierEntity;
     }
 
     async updateSupplier(id: number, status: string): Promise<UpdateResult> {
@@ -90,12 +91,13 @@ export class SupplierService {
         return res;
     }
 
-    getInactiveSupplier(): Promise<SupplierEntity[]> {
-        return this.SupplierRepository.find({
+    async getInactiveSupplier(): Promise<SupplierEntity[]> {
+        const list = await this.SupplierRepository.find({
             where: {
                 status: 'inactive'
             }
         });
+        return list.map((s) => this.sanitizeSupplier(s)) as SupplierEntity[];
     }
 
     async findByEmail(email: string): Promise<SupplierEntity | null> {
@@ -178,7 +180,7 @@ export class SupplierService {
             await this.redisService.del('suppliers:all');
             if (updated?.email) await this.redisService.del(`supplier:email:${updated.email}`);
         } catch {}
-        return updated;
+        return this.sanitizeSupplier(updated) as SupplierEntity | null;
     }
 
     async assignProducts(supplierId: number, productIds: number[]): Promise<SupplierEntity> {
