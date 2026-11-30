@@ -1,6 +1,14 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
-import * as sanitizeHtml from 'sanitize-html';
+
+function stripDangerousHtmlAndScripts(input: string): string {
+  return input
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/\bon\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+}
 
 @Injectable()
 export class XssSanitizerMiddleware implements NestMiddleware {
@@ -29,10 +37,7 @@ export class XssSanitizerMiddleware implements NestMiddleware {
       if (key.toLowerCase().includes('password')) continue;
       const val = obj[key];
       if (typeof val === 'string') {
-        const sanitizer = (sanitizeHtml as any).default || sanitizeHtml;
-        if (typeof sanitizer === 'function') {
-          obj[key] = sanitizer(val, { allowedTags: [], allowedAttributes: {} });
-        }
+        obj[key] = stripDangerousHtmlAndScripts(val);
       } else if (typeof val === 'object' && val !== null) {
         this.sanitizeInPlace(val);
       }
@@ -43,13 +48,7 @@ export class XssSanitizerMiddleware implements NestMiddleware {
     if (obj === null || obj === undefined) return obj;
 
     if (typeof obj === 'string') {
-      const sanitizer = (sanitizeHtml as any).default || sanitizeHtml;
-      return typeof sanitizer === 'function'
-        ? sanitizer(obj, {
-            allowedTags: [],
-            allowedAttributes: {},
-          })
-        : obj;
+      return stripDangerousHtmlAndScripts(obj);
     }
 
     if (Array.isArray(obj)) {
