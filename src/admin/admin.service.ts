@@ -126,7 +126,7 @@ export class AdminService {
         try {
             await this.redisService.del('users:admin:all');
         } catch {}
-        return saved;
+        return this.sanitizeUser(saved);
     }
 
 
@@ -184,7 +184,8 @@ export class AdminService {
             }
         }
         await this.adminRepo.update(id, updateData);
-        return this.adminRepo.findOneBy({ id });
+        const updated = await this.adminRepo.findOneBy({ id });
+        return this.sanitizeUser(updated);
     }
 
     async adminCreateCustomer(data: CustomerDTO): Promise<CustomerEntity> {
@@ -201,7 +202,7 @@ export class AdminService {
         });
         const saved = await this.customerRepo.save(customer);
         await this.invalidateUserCaches(saved.email);
-        return saved;
+        return this.sanitizeUser(saved);
     }
 
     async adminUpdateCustomer(id: number, data: Partial<CustomerDTO>): Promise<CustomerEntity | null> {
@@ -219,7 +220,8 @@ export class AdminService {
         }
         await this.customerRepo.update(id, updateData);
         await this.invalidateUserCaches(customer.email);
-        return this.customerRepo.findOneBy({ id });
+        const updated = await this.customerRepo.findOneBy({ id });
+        return this.sanitizeUser(updated);
     }
 
     async adminDeleteCustomer(id: number): Promise<void> {
@@ -241,7 +243,7 @@ export class AdminService {
         });
         const saved = await this.dealerRepo.save(dealer);
         await this.invalidateUserCaches(saved.email);
-        return saved;
+        return this.sanitizeUser(saved);
     }
 
     async adminUpdateDealer(id: number, data: Partial<DealerDTO>): Promise<Dealer | null> {
@@ -256,7 +258,8 @@ export class AdminService {
             ...data
         });
         await this.invalidateUserCaches(dealer.email);
-        return this.dealerRepo.findOneBy({ id });
+        const updated = await this.dealerRepo.findOneBy({ id });
+        return this.sanitizeUser(updated);
     }
 
     async adminDeleteDealer(id: number): Promise<void> {
@@ -278,7 +281,7 @@ export class AdminService {
         });
         const saved = await this.supplierRepo.save(supplier);
         await this.invalidateUserCaches(saved.email);
-        return saved;
+        return this.sanitizeUser(saved);
     }
 
     async adminUpdateSupplier(id: number, data: Partial<SupplierDTO>): Promise<SupplierEntity | null> {
@@ -291,7 +294,8 @@ export class AdminService {
         }
         await this.supplierRepo.update(id, data as any);
         await this.invalidateUserCaches(supplier.email);
-        return this.supplierRepo.findOneBy({ id });
+        const updated = await this.supplierRepo.findOneBy({ id });
+        return this.sanitizeUser(updated);
     }
 
     async adminDeleteSupplier(id: number): Promise<void> {
@@ -314,7 +318,7 @@ export class AdminService {
         });
         const saved = await this.deliverymanRepo.save(deliveryman);
         await this.invalidateUserCaches(saved.email);
-        return saved;
+        return this.sanitizeUser(saved);
     }
 
     async adminUpdateDeliveryman(id: number, data: Partial<DeliverymanDTO>): Promise<DeliverymanEntity | null> {
@@ -327,7 +331,8 @@ export class AdminService {
         }
         await this.deliverymanRepo.update(id, data as any);
         await this.invalidateUserCaches(deliveryman.email);
-        return this.deliverymanRepo.findOneBy({ id });
+        const updated = await this.deliverymanRepo.findOneBy({ id });
+        return this.sanitizeUser(updated);
     }
 
     async adminApproveDeliveryman(id: number): Promise<DeliverymanEntity | null> {
@@ -346,7 +351,7 @@ export class AdminService {
                 `Dear ${deliveryman.userName || 'Delivery Partner'},\n\nYour delivery personnel registration has been officially approved by our administration! You can now log into your delivery portal to accept nearby orders.\n\nBest regards,\nOil Supply & Delivery Team`
             );
         }
-        return deliveryman;
+        return this.sanitizeUser(deliveryman);
     }
 
     async adminDeleteDeliveryman(id: number): Promise<void> {
