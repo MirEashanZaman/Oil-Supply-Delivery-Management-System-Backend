@@ -142,12 +142,11 @@ export class CustomerService {
         try {
             await this.redisService.del('customers:all');
         } catch {}
-        return saved;
+        return this.sanitizeCustomer(saved) as CustomerEntity;
     }
 
     updateCustomer(id: number, updateCustomer: CustomerDTO): CustomerDTO {
-        console.log('update customer id', id);
-        return updateCustomer;
+        return this.sanitizeCustomer(updateCustomer) as CustomerDTO;
     }
 
     async createOrder(customerId: string, order: OrderEntity): Promise<any> {
@@ -228,9 +227,10 @@ export class CustomerService {
     }
 
     async findByUserNameSubstring(userName: string): Promise<CustomerEntity[]> {
-        return this.customerRepository.find({
+        const list = await this.customerRepository.find({
             where: { username: Like(`%${userName}%`) },
         });
+        return list.map((c) => this.sanitizeCustomer(c)) as CustomerEntity[];
     }
 
     async trackOrderStatus(orderId: number) {
@@ -284,12 +284,13 @@ export class CustomerService {
         } catch {}
 
         const customer = await this.customerRepository.findOneBy({ username });
-        if (customer) {
+        const safeCustomer = this.sanitizeCustomer(customer);
+        if (safeCustomer) {
             try {
-                await this.redisService.set(cacheKey, JSON.stringify(customer), 60);
+                await this.redisService.set(cacheKey, JSON.stringify(safeCustomer), 60);
             } catch {}
         }
-        return customer;
+        return safeCustomer as CustomerEntity | null;
     }
 
     async findByEmail(email: string): Promise<CustomerEntity | null> {
@@ -343,7 +344,7 @@ export class CustomerService {
             }
             await this.redisService.del('users:all_merged');
         } catch {}
-        return updated;
+        return this.sanitizeCustomer(updated) as CustomerEntity | null;
     }
 
     async findNearbySuppliersAndDealers(address?: string, radiusKm: number = 50) {
