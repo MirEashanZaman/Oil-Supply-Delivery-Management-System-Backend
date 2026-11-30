@@ -25,12 +25,17 @@ ENV PORT=8000
 
 # Install production dependencies only
 COPY package*.json ./
-RUN npm install --omit=dev --legacy-peer-deps
+RUN npm install --omit=dev --legacy-peer-deps && npm cache clean --force
 
-# Copy compiled build and uploads directory
-COPY --from=builder /app/dist ./dist
-RUN mkdir -p uploads
+# Copy compiled build and prepare uploads directory with non-root ownership
+COPY --from=builder --chown=node:node /app/dist ./dist
+RUN mkdir -p uploads && chown -R node:node /app/uploads
+
+USER node
 
 EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:8000/health || exit 1
 
 CMD ["node", "dist/main.js"]
