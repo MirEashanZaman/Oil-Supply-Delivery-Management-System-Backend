@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Body, Query, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, Delete, UseGuards } from '@nestjs/common';
 import { RedisService } from './redis.service';
+import { AuthGuard } from '../customer/auth/auth.guard';
 
 @Controller('redis')
 export class RedisController {
@@ -11,6 +12,7 @@ export class RedisController {
   }
 
   @Post('set')
+  @UseGuards(AuthGuard)
   async setCache(@Body() body: { key: string; value: any; ttl?: number }) {
     if (!body.key) return { success: false, message: 'Key is required' };
     const success = await this.redisService.set(body.key, body.value, body.ttl);
@@ -18,6 +20,7 @@ export class RedisController {
   }
 
   @Get('get')
+  @UseGuards(AuthGuard)
   async getCache(@Query('key') key: string) {
     if (!key) return { success: false, message: 'Key query parameter is required' };
     const value = await this.redisService.get(key);
@@ -25,6 +28,7 @@ export class RedisController {
   }
 
   @Delete('del')
+  @UseGuards(AuthGuard)
   async deleteCache(@Query('key') key: string) {
     if (!key) return { success: false, message: 'Key query parameter is required' };
     const success = await this.redisService.del(key);
